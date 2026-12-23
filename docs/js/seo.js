@@ -32,10 +32,11 @@
   function home() {
     document.title = "서·논술형 · 국어의 모든 것";
     h('<section class="s-hero"><h1 class="old" lang="okm">곶 됴코 여름 하ᄂᆞ니</h1><p>서·논술형 — 기준을 알고 쓰고, 기준으로 돌려받습니다.</p></section>' +
-      '<div id="sT"></div><div id="sS"><p class="s-sub">불러오는 중…</p></div>' +
+      '<section class="s-sec"><div class="s-row"><h2>문항 모음</h2></div><p class="s-sub">' + (isT() ? "주제별로 문항을 골라 평가에 담을 수 있습니다." : "평가가 없을 때도 주제를 골라 써 보고, 기준표로 스스로 확인할 수 있습니다.") + '</p><div id="sB"></div></section><div id="sT"></div><div id="sS"><p class="s-sub">불러오는 중…</p></div>' +
       '<section class="s-how"><h2>이렇게 씁니다</h2><ol><li><b>쓴다</b><span>선생님이 낸 평가를 위쪽 ‘과제’에서 열어 답을 써서 냅니다. 종이 답안지에 쓸 수도 있습니다.</span></li>' +
       '<li><b>채점한다</b><span>선생님은 채점 기준표를 세우고, 같은 답은 한 번에 채점합니다.</span></li>' +
       '<li><b>돌려받는다</b><span>무엇을 써서 점수를 받았고 무엇이 빠졌는지, 기준별로 봅니다. 예시 답과 견주어 다시 써 봅니다.</span></li></ol></section>');
+    bankData().then(function (B) { var e = $("#sB"); if (e) e.innerHTML = subjBtns(B, "") + basket(); bindPick(home); }).catch(function () {});
     if (isT()) S("seoList").then(function (r) {
       var L = (r.ok && r.list) || [];
       $("#sT").innerHTML = '<section class="s-sec"><div class="s-row"><h2>평가 <small>선생님</small></h2><a class="s-btn pri" href="#/new">＋ 새 평가 만들기</a></div>' +
@@ -57,6 +58,70 @@
     });
   }
 
+  /* ───────── 문항 모음 (v210): 주제마다 교과서가 묻는 것(요지)과 새로 쓴 문항 ─────────
+   * 학생: 써 보고 기준표로 스스로 확인한다(쓴 글은 이 브라우저에만 남는다).  선생님: 문항을 담아 평가를 만든다. */
+  function bankData() { return window.SEOBANK ? Promise.resolve(window.SEOBANK) : loadJs("data/bank.js?v=210").then(function () { return window.SEOBANK; }); }
+  function sget(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+  function sset(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function picks(v) { if (v) { picks.v = v; try { sessionStorage.setItem("seo.pick", JSON.stringify(v)); } catch (e) {} } if (!picks.v) { try { picks.v = JSON.parse(sessionStorage.getItem("seo.pick") || "[]") || []; } catch (e) { picks.v = []; } } return picks.v; }
+  function subOf(B, code) { return B.subj.filter(function (x) { return code.indexOf(x[0]) === 0; })[0] || B.subj[0]; }
+  function itemsOf(B, code) { return B.items.filter(function (q) { return q.code === code; }); }
+  function condText(q) { return "<조건>\n" + q.cond.concat(["공백 포함 " + q.min + "~" + q.max + "자로 쓸 것"]).map(function (c) { return "· " + c; }).join("\n"); }
+  function toQ(q) { return { ask: q.ask, body: (q.body ? q.body + "\n\n" : "") + condText(q), rb: q.rb.map(function (e) { return { t: e.t, p: e.p }; }), ex: q.ex, memo: "" }; }
+  function subjBtns(B, on) { return '<nav class="s-flt" aria-label="과목">' + B.subj.map(function (x) { return '<a class="' + (x[0] === on ? "on" : "") + '"' + (x[0] === on ? ' aria-current="true"' : "") + ' href="#/bank/' + x[0] + '">' + esc(x[1]) + "</a>"; }).join("") + "</nav>"; }
+  function basket() { var n = picks().length; return isT() && n ? '<div class="s-pick"><span>담은 문항 <b>' + n + '개</b></span><span class="s-acts"><button type="button" class="s-lnk" id="bC">비우기</button><a class="s-btn pri" href="#/new">이 문항으로 평가 만들기</a></span></div>' : ""; }
+  function bindPick(re) {
+    $$("[data-pick]").forEach(function (b) { b.onclick = function () { var L = picks().slice(), i = L.indexOf(b.dataset.pick); if (i < 0) { if (L.length >= 20) return toast("한 평가에는 20문항까지 담을 수 있습니다."); L.push(b.dataset.pick); } else L.splice(i, 1); picks(L); re(); }; });
+    var c = $("#bC"); if (c) c.onclick = function () { picks([]); re(); };
+  }
+  function pickBtn(q) { var on = picks().indexOf(q.id) >= 0; return isT() ? '<button type="button" class="s-btn" data-pick="' + q.id + '" aria-pressed="' + on + '">' + (on ? "✓ 담음" : "평가에 담기") + "</button>" : ""; }
+  function noBank() { h(crumbs(["문항 모음"]) + '<p class="s-sub">문항을 불러오지 못했습니다. 새로 고쳐 주세요.</p>'); }
+  function bank(sub) {
+    document.title = "문항 모음 · 서·논술형";
+    bankData().then(function (B) {
+      var S0 = B.subj.filter(function (x) { return x[0] === sub; })[0] || B.subj[0], y = window.scrollY;
+      var codes = Object.keys(B.names).filter(function (c) { return c.indexOf(S0[0]) === 0; });
+      h('<div class="s-bk"><div>' + crumbs(["문항 모음"]) + '<h1>문항 모음</h1></div>' + subjBtns(B, S0[0]) + basket() + '<ul class="s-list">' + codes.map(function (c) {
+        var n = itemsOf(B, c).length, m = Object.keys(B.by[c] || {}).length;
+        return '<li><span><b><a href="#/b/' + c + '">' + esc(B.names[c]) + "</a></b><small>" + (isT() ? "[" + c + "] · " : "") + (n ? "써 볼 문항 " + n + "개" : "문항 준비 중") + (m ? " · 교과서 " + m + "단원에서 다룸" : "") + '</small></span><span class="s-acts"><a class="s-btn' + (n ? " pri" : "") + '" href="#/b/' + c + '">' + (n ? "문항 보기" : "무엇을 묻나 보기") + "</a></span></li>";
+      }).join("") + "</ul></div>");
+      window.scrollTo(0, y); bindPick(function () { bank(sub); });
+    }).catch(noBank);
+  }
+  function topic(code) {
+    bankData().then(function (B) {
+      if (!B.names[code]) return bank("");
+      var S0 = subOf(B, code), L = itemsOf(B, code), by = B.by[code] || {}, ks = Object.keys(by), y = window.scrollY;
+      document.title = B.names[code] + " · 문항 모음";
+      h('<div class="s-bk"><div><p class="s-crumb"><a href="#/">서·논술형</a> › <a href="#/bank/' + S0[0] + '">문항 모음 · ' + esc(S0[1]) + '</a></p><h1>' + esc(B.names[code]) + (isT() ? " <small>[" + code + "]</small>" : "") + '</h1><p class="s-sub"><a href="/middle-korean/#/learn/' + encodeURIComponent("[" + code + "]") + '">이 주제의 개념 먼저 보기</a></p></div>' + basket() +
+        '<section class="s-sec"><h2>써 볼 문항</h2>' + (L.length ? '<ul class="s-list">' + L.map(function (q) { return "<li><span><b>" + esc(q.t) + "</b><small>" + q.k + " · " + maxOf(q.rb) + "점 · " + q.min + "~" + q.max + '자</small></span><span class="s-acts">' + pickBtn(q) + '<a class="s-btn pri" href="#/w/' + q.id + '">' + (isT() ? "문항 보기" : sget("seo.w." + q.id) ? "이어 쓰기" : "써 보기") + "</a></span></li>"; }).join("") + "</ul>" : '<p class="s-sub">이 주제의 문항은 준비하고 있습니다.</p>') + "</section>" +
+        '<section class="s-sec"><h2>교과서에서는 이렇게 물어요</h2>' + (ks.length ? '<div class="s-gist">' + ks.map(function (k) { return "<div><b>" + esc(B.units[k][0]) + "</b><small>" + esc(B.units[k][1]) + "</small><ul>" + by[k].map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul></div>"; }).join("") + '</div><p class="s-note">비상교육·지학사 교과서의 서·논술형 평가가 묻는 내용을 간추려 새로 쓴 글입니다.</p>' : '<p class="s-sub">아직 간추린 자료가 없습니다.</p>') + "</section></div>");
+      window.scrollTo(0, y); bindPick(function () { topic(code); });
+    }).catch(noBank);
+  }
+  function write(id) {
+    bankData().then(function (B) {
+      var q = B.items.filter(function (x) { return x.id === id; })[0]; if (!q) return bank("");
+      var key = "seo.w." + id, seen = isT(), ck = {};
+      document.title = q.t + " · 서·논술형";
+      function draw() {
+        var v = sget(key), y = window.scrollY;
+        h('<p class="s-crumb"><a href="#/">서·논술형</a> › <a href="#/b/' + q.code + '">' + esc(B.names[q.code]) + '</a></p><div class="s-res"><header><p class="s-lab">' + q.k + " · " + maxOf(q.rb) + "점</p><h1>" + esc(q.t) + "</h1></header>" + basket() +
+          '<section class="s-card"><p class="s-ask">' + esc(q.ask) + '</p><p class="s-body">' + esc((q.body ? q.body + "\n\n" : "") + condText(q)) + "</p>" +
+          (isT() ? '<div class="s-acts">' + pickBtn(q) + "</div>" : '<div class="s-f"><label for="wA">내 답</label><textarea id="wA" rows="8" maxlength="3000" class="serif">' + esc(v) + '</textarea></div><div class="s-row"><span class="s-sub" id="wN" aria-live="polite"></span><button type="button" class="s-btn pri" id="wOk">' + (seen ? "답 고쳐 쓰는 중" : "다 썼어요 · 기준으로 확인하기") + '</button></div><p class="s-note">쓴 글은 이 브라우저에만 남고 선생님께 보내지지 않습니다.</p>') + "</section>" +
+          (seen ? '<section class="s-card"><h2>' + (isT() ? "채점 기준표" : "내 답에 있는 것에 표시해 보세요") + "</h2>" + q.rb.map(function (e, i) { return isT() ? '<div class="s-el"><span><b>' + LAB.charAt(i) + "</b> " + esc(e.t) + "</span><b>" + e.p + "</b></div>" : '<label class="s-chk el"><input type="checkbox" data-c="' + i + '"' + (ck[i] ? " checked" : "") + "><span>" + esc(e.t) + " <small>" + e.p + "점</small></span></label>"; }).join("") + (isT() ? "" : '<p class="sc" id="wS"></p>') +
+            '<details class="s-ex"' + (isT() ? " open" : "") + '><summary>예시 답 보기</summary><p class="serif">' + esc(q.ex) + "</p></details></section>" : "") + "</div>");
+        window.scrollTo(0, y); bindPick(draw);
+        if (isT()) return;
+        var a = $("#wA"), cnt = function () { var n = a.value.replace(/\n/g, "").length; $("#wN").textContent = "공백 포함 " + n + "자 / " + q.min + "~" + q.max + "자" + (n > q.max ? " · " + (n - q.max) + "자 넘음" : ""); }, sc = function () { var e = $("#wS"); if (e) e.textContent = "스스로 매긴 점수 " + q.rb.reduce(function (s, x, i) { return s + (ck[i] ? x.p : 0); }, 0) + " / " + maxOf(q.rb) + "점"; };
+        a.oninput = function () { sset(key, a.value); cnt(); }; cnt(); sc();
+        $$("[data-c]").forEach(function (c) { c.onchange = function () { ck[+c.dataset.c] = c.checked; sc(); }; });
+        var ok = $("#wOk"); if (seen) ok.remove(); else ok.onclick = function () { if (a.value.trim().length < 10) { toast("먼저 답을 써 주세요."); a.focus(); return; } sset(key, a.value); seen = true; draw(); };
+      }
+      draw();
+    }).catch(noBank);
+  }
+
   /* ───────── 평가 만들기 · 고치기 (문항과 채점 기준표) ───────── */
   function blankQ() { return { ask: "", body: "", rb: [{ t: "", p: 2 }, { t: "", p: 2 }], ex: "", memo: "" }; }
   function edit(aid) {
@@ -64,7 +129,8 @@
     var M = { id: aid || "", title: "", cls: "", due: "", msg: "", paper: 1, qs: [blankQ()] }, CL = [], cur = 0;
     document.title = (aid ? "평가 고치기" : "새 평가") + " · 서·논술형";
     h(crumbs([aid ? "평가 고치기" : "새 평가 만들기"]) + '<p class="s-sub">불러오는 중…</p>');
-    Promise.all([K().classes ? KMA.classes().catch(bad) : bad(), aid ? T("seoLoad", aid) : null]).then(function (x) {
+    Promise.all([K().classes ? KMA.classes().catch(bad) : bad(), aid ? T("seoLoad", aid) : null, !aid && picks().length ? bankData().catch(function () { return null; }) : null]).then(function (x) {
+      if (!aid && x[2]) { var PQ = picks().map(function (id) { return x[2].items.filter(function (q) { return q.id === id; })[0]; }).filter(Boolean).map(toQ); if (PQ.length) M.qs = PQ; }
       CL = (x[0] && x[0].ok && x[0].list) || [];
       if (aid) {
         var r = x[1]; if (!r || !r.ok) return h(crumbs(["평가 고치기"]) + '<p class="s-sub">' + esc((r && r.msg) || "불러오지 못했어요.") + "</p>");
@@ -113,7 +179,7 @@
         if (!M.title.trim()) { m.textContent = "평가 이름을 써 주세요."; return; }
         if (badQ >= 0) { m.textContent = (badQ + 1) + "번 문항의 발문과 채점 요소를 써 주세요."; cur = badQ; return; }
         this.disabled = true; m.textContent = "저장하는 중…";
-        T("seoSave", M).then(function (r) { if (!r.ok) { $("#eSave").disabled = false; m.textContent = r.msg || "저장하지 못했어요."; return; } toast(aid ? "저장했습니다." : "평가를 냈습니다. 학생은 위쪽 ‘과제’에서 답을 씁니다."); location.hash = "#/"; });
+        T("seoSave", M).then(function (r) { if (!r.ok) { $("#eSave").disabled = false; m.textContent = r.msg || "저장하지 못했어요."; return; } if (!aid) picks([]); toast(aid ? "저장했습니다." : "평가를 냈습니다. 학생은 위쪽 ‘과제’에서 답을 씁니다."); location.hash = "#/"; });
       };
     }
   }
@@ -391,6 +457,9 @@
   function route() {
     var p = location.hash.replace(/^#\/?/, "").split("/");
     VIEW = p[0] || "home"; ROLE0 = (K() && KMA.role && KMA.role()) || "";
+    if (p[0] === "bank") return bank(decodeURIComponent(p[1] || ""));
+    if (p[0] === "b" && p[1]) return topic(decodeURIComponent(p[1]));
+    if (p[0] === "w" && p[1]) return write(p[1]);
     if (!K() || !KMA.seo) return h('<p class="s-sub">불러오지 못했습니다. 새로 고쳐 주세요.</p>');
     if (p[0] === "new") return edit("");
     if (p[0] === "edit" && p[1]) return edit(p[1]);

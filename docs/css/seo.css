@@ -168,3 +168,22 @@
   #seo .s-noprint,#seoToast{display:none!important}
   #seo .s-sheet{border:0;margin:0;width:210mm;min-height:296mm}
 }
+
+/* 문항 모음 (v210) */
+#seo .s-flt a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);text-decoration:none;font-size:14px}
+#seo .s-flt a:hover{border-color:var(--blue)}
+#seo .s-flt a.on{border-color:var(--blue);background:var(--soft);color:var(--blue2);font-weight:700}
+#seo .s-flt a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+#seo #sB{margin-top:12px}
+#seo .s-bk{width:min(920px,100%);margin:0 auto;display:flex;flex-direction:column;gap:14px}
+#seo .s-bk .s-sec{margin:0}
+#seo .s-bk .s-list b a{color:inherit;text-decoration:none} #seo .s-bk .s-list b a:hover{text-decoration:underline}
+#seo .s-pick{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;background:var(--soft);border-radius:10px;padding:10px 16px;margin-top:12px}
+#seo .s-bk .s-pick,#seo .s-res .s-pick{margin-top:0}
+#seo .s-gist>div{padding:12px 0;border-top:1px solid var(--line)}
+#seo .s-gist small{display:block;color:var(--sub);font-size:13.5px}
+#seo .s-gist ul{margin:6px 0 0;padding-left:20px}
+/* 옛글(제시 자료)의 옛한글 — 1단계와 같은 글꼴, 옛한글 자모에만 */
+@font-face{font-family:"OldHangulSans";font-weight:400;font-display:swap;src:url(/middle-korean/fonts/oh-sans.woff) format("woff");unicode-range:U+1100-11FF,U+A960-A97F,U+D7B0-D7FF,U+302E-302F,U+3165-318E}
+#seo .s-body,#seo .s-ask,#seo .s-f textarea{font-family:"OldHangulSans","Pretendard Variable","Pretendard","Noto Sans KR",-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+#seo .s-f textarea.serif{font-family:"Noto Serif KR","Nanum Myeongjo","Batang",serif}
